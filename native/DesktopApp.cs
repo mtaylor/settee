@@ -403,6 +403,13 @@ internal sealed class DesktopApp : Form {
         base.OnFormClosing(e);
     }
     [STAThread] static void Main(string[] args){
+        if (BrowserStreamingRuntime.IsLaunch(args)) {
+            NativeDock.SetProcessDpiAwarenessContext(new IntPtr(-4));
+            Application.EnableVisualStyles();
+            Application.SetCompatibleTextRenderingDefault(false);
+            BrowserStreamingRuntime.Run(args);
+            return;
+        }
         bool created;using(var mutex=new System.Threading.Mutex(true,@"Local\Settee.Desktop",out created)){
             if(!created){MessageBox.Show("Settee is already running.","Settee");return;}
             NativeDock.SetProcessDpiAwarenessContext(new IntPtr(-4));

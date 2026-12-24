@@ -1,4 +1,7 @@
-param([ValidatePattern('^\d+\.\d+\.\d+(-[A-Za-z0-9.-]+)?$')][string]$Version = '0.3.8')
+param(
+    [ValidatePattern('^\d+\.\d+\.\d+(-[A-Za-z0-9.-]+)?$')][string]$Version = '0.3.8',
+    [switch]$PortableOnly
+)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $dist = Join-Path $root 'dist'
@@ -14,17 +17,21 @@ Copy-Item -Path (Join-Path $root 'docs\*') -Destination $web -Recurse -Force
 Copy-Item -Path (Join-Path $root 'LICENSE'),(Join-Path $root 'README.md') -Destination $stage -Force
 $archive = Join-Path $dist "Settee-$Version-Portable.zip"
 Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $archive -Force
-$compiler = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
-if (-not (Test-Path -LiteralPath $compiler)) {
-    $cmd = Get-Command ISCC.exe -ErrorAction SilentlyContinue
-    if (-not $cmd) { throw 'Install Inno Setup 6 from https://jrsoftware.org/isinfo.php first.' }
-    $compiler = $cmd.Source
+$packages = @($archive)
+if (-not $PortableOnly) {
+    $compiler = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+    if (-not (Test-Path -LiteralPath $compiler)) {
+        $cmd = Get-Command ISCC.exe -ErrorAction SilentlyContinue
+        if (-not $cmd) { throw 'Install Inno Setup 6 from https://jrsoftware.org/isinfo.php first.' }
+        $compiler = $cmd.Source
+    }
+    & $compiler "/DAppVersion=$Version" (Join-Path $root 'installer\Settee.iss')
+    if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed ($LASTEXITCODE)." }
+    $setup = Join-Path $dist "Settee-$Version-Setup.exe"
+    if (-not (Test-Path -LiteralPath $setup)) { throw 'Installer output missing.' }
+    $packages += $setup
 }
-& $compiler "/DAppVersion=$Version" (Join-Path $root 'installer\Settee.iss')
-if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed ($LASTEXITCODE)." }
-$setup = Join-Path $dist "Settee-$Version-Setup.exe"
-if (-not (Test-Path -LiteralPath $setup)) { throw 'Installer output missing.' }
-@($archive,$setup) | ForEach-Object {
+$packages | ForEach-Object {
     $hash = Get-FileHash -Algorithm SHA256 -LiteralPath $_
     "$($hash.Hash.ToLowerInvariant())  $(Split-Path -Leaf $_)"
 } | Set-Content -LiteralPath (Join-Path $dist 'SHA256SUMS.txt') -Encoding ascii

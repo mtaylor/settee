@@ -26,4 +26,11 @@ Window records contain Handle, Title, Rect and Name. The core controls physical 
 
 ## Contribute
 
+The experimental browser launch path uses `Get-SetteeBrowserPlatform` and
+`Start-BrowserStreaming.ps1`. Each reviewed browser adapter owns its source ID,
+display name, sign-in guidance, launch URL resolver, and declared capabilities.
+The launcher passes a resolved URL and stable profile key to the shared
+WebView2 runtime. Browser adapters use a separate opt-in registry during
+qualification. See [local browser testing](src/BROWSER-TESTING.md).
+
 Add the reviewed manifest and module, register the adapter, validate fields and test the actual client at 100% and 200% Windows scaling. Add tests for launch args, process matching and capability constraints. Do not claim unsupported multi-instance or account functionality. See [CONTRIBUTING.md](CONTRIBUTING.md).

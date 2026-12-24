@@ -11,6 +11,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="DesktopApp.cs" />
+    <Compile Include="BrowserStreamingRuntime.cs" />
     <Compile Include="NativeDock.cs" />
     <Reference Include="System.Web.Extensions" />
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2903.40" />

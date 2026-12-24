@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Browser runtime diagnostic</title>
+<style>
+  :root { color-scheme: dark; font: 16px system-ui; background: #132035; color: #f1f6fc; }
+  body { margin: 1.25rem; }
+  h1 { font-size: 1.25rem; }
+  pre { white-space: pre-wrap; line-height: 1.55; }
+  progress { width: min(100%, 36rem); accent-color: #7bdcbd; }
+</style>
+<h1>Browser runtime diagnostic</h1>
+<progress id="animation" max="1" value="0" aria-label="Animation heartbeat"></progress>
+<pre id="readings"></pre>
+<script>
+  const readings = document.getElementById('readings');
+  const animation = document.getElementById('animation');
+  const visits = Number(localStorage.getItem('visits') || '0') + 1;
+  localStorage.setItem('visits', visits);
+  let gamepadBlocked = false;
+  try { navigator.getGamepads(); } catch (error) { gamepadBlocked = error.name === 'SecurityError'; }
+  let frames = 0;
+  let previousFrames = 0;
+  let lastSample = performance.now();
+  let inputUpdates = 0;
+  let controller = { connected: false };
+  window.chrome.webview.addEventListener('message', ({ data }) => {
+    controller = data;
+    inputUpdates++;
+  });
+  function render(now) {
+    frames++;
+    animation.value = (now % 2000) / 2000;
+    requestAnimationFrame(render);
+  }
+  requestAnimationFrame(render);
+  function publish() {
+    const now = performance.now();
+    const fps = Math.round((frames - previousFrames) * 1000 / (now - lastSample));
+    lastSample = now;
+    previousFrames = frames;
+    const snapshot = {
+      visits, fps, inputUpdates, controller, gamepadBlocked,
+      focused: document.hasFocus(), visibility: document.visibilityState,
+      width: innerWidth, height: innerHeight, scale: devicePixelRatio
+    };
+    readings.textContent =
+      `Page focus: ${snapshot.focused}   Visibility: ${snapshot.visibility}
+Viewport: ${innerWidth} × ${innerHeight} CSS px at ${devicePixelRatio}×
+Animation: ${fps} FPS   Profile loads: ${visits}
+Native Gamepad API blocked: ${gamepadBlocked}
+Assigned controller updates: ${inputUpdates}
+${controller.connected
+  ? `Buttons: 0x${controller.buttons.toString(16)}
+Left stick: ${controller.lx}, ${controller.ly}   Right stick: ${controller.rx}, ${controller.ry}
+Triggers: ${controller.lt}, ${controller.rt}`
+  : 'Waiting for assigned controller'}`;
+    window.chrome.webview.postMessage(snapshot);
+  }
+  setInterval(publish, 1000);
+</script>

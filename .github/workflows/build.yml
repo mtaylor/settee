@@ -49,6 +49,9 @@ jobs:
           }
           [IO.File]::AppendAllText($env:GITHUB_OUTPUT, "version=$version`n", (New-Object System.Text.UTF8Encoding($false)))
           .\scripts\Build.ps1 -Version $version
+      - name: Verify packaged browser streaming diagnostics
+        shell: powershell
+        run: .\tests\BrowserStreaming.Tests.ps1
       - uses: actions/upload-artifact@v4
         with:
           name: windows-packages

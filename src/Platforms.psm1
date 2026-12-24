@@ -26,4 +26,17 @@ function Get-SetteePlatformCatalog {
         $manifest
     }
 }
-Export-ModuleMember -Function Get-SetteePlatform,Get-SetteePlatformCatalog
+function Get-SetteeBrowserPlatform {
+    param([Parameter(Mandatory)][string]$Id)
+    $modules = @{
+        'geforcenow-browser' = 'GeForceNowBrowser.psm1'
+        'xbox-cloud-browser' = 'XboxCloudBrowser.psm1'
+        'xbox-remote-browser' = 'XboxRemoteBrowser.psm1'
+    }
+    if (-not $modules.ContainsKey($Id)) { throw "Unknown browser platform adapter: $Id" }
+    $module = Import-Module (Join-Path (Join-Path $PSScriptRoot 'platforms') $modules[$Id]) -Force -PassThru -Scope Local
+    $adapter = & $module { Get-BrowserPlatformAdapter }
+    if ($adapter.Id -ne $Id -or $adapter.ResolveLaunch -isnot [scriptblock]) { throw "Invalid browser adapter: $Id" }
+    $adapter
+}
+Export-ModuleMember -Function Get-SetteePlatform,Get-SetteePlatformCatalog,Get-SetteeBrowserPlatform
