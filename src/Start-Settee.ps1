@@ -1,5 +1,5 @@
 # Windows PowerShell 5.1+; run as the same normal Windows user as both apps.
-param([switch]$Configure,[string]$ProfileId,[string]$SetupSource,[int]$PaneIndex=-1,[string]$WorkspaceSession,[switch]$DesktopClientOnly)
+param([switch]$Configure,[string]$ProfileId,[string]$SetupSource,[int]$PaneIndex=-1,[string]$WorkspaceSession,[switch]$DesktopClientOnly,[int]$PaneWidth=0,[int]$PaneHeight=0)
 $ErrorActionPreference = 'Stop'
 if ($Configure) { & (Join-Path $PSScriptRoot 'Configure-Settee.ps1'); exit $LASTEXITCODE }
 $ProgressPreference = 'SilentlyContinue'
@@ -7,6 +7,7 @@ Add-Type -AssemblyName System.Windows.Forms
 Import-Module (Join-Path $PSScriptRoot 'Platforms.psm1') -Force
 Import-Module (Join-Path $PSScriptRoot 'Workspace.psm1') -Force
 Import-Module (Join-Path $PSScriptRoot 'Launch.psm1') -Force
+Import-Module (Join-Path $PSScriptRoot 'Resolution.psm1') -Force
 $workspace = Read-SetteeWorkspace
 if (-not $ProfileId) { $ProfileId=$workspace.defaultProfileId }
 $cfg = @{}
@@ -280,6 +281,14 @@ function Start-SourceClient($Source,$Adapter,[switch]$SignIn,$Entry) {
     if ($Entry) { Assert-PaneActive $Entry }
     if (-not $running) {
         if ($Entry -and $WorkspaceSession) { Set-Content -LiteralPath (Get-PaneFile $Entry 'owned') -Value 'yes' -Encoding ascii }
+        if ($Entry -and -not $SignIn -and $DesktopClientOnly -and $launchPlan.Profile.paneFit[$Entry.Index] -eq 'fill' -and $PaneWidth -gt 0 -and $PaneHeight -gt 0 -and $Adapter.ConfigureResolution) {
+            try {
+                $target=Get-SetteeStreamHeight $PaneWidth $PaneHeight $Adapter.StreamModes
+                $result=& $Adapter.ConfigureResolution $target
+                Write-LaunchLog ("Resolution preflight: {0} {1}x{2}: {3}" -f $Adapter.DisplayName,([int]($target*16/9)),$target,$result)
+            } catch { Write-LaunchLog 'Resolution preflight unavailable; continuing with existing client settings.' }
+            Assert-PaneActive $Entry
+        }
         $argsList=@()
         if (-not $SignIn) { $argsList=@(& $Adapter.LaunchArguments $Source.settings) }
         if ($argsList.Count) { Start-Process -FilePath $path -ArgumentList $argsList }

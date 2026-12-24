@@ -1,4 +1,5 @@
 # Interactive cloud gaming platform adapter. GeForce NOW is separately installed.
+Import-Module (Join-Path (Split-Path -Parent $PSScriptRoot) 'Resolution.psm1')
 function Get-PlatformAdapter {
     @{
         Id = 'geforcenow'
@@ -26,6 +27,11 @@ function Get-PlatformAdapter {
             $Full -and (-not $Zoomed) -and ((-not $generic) -or $SeenWindowedHome -or ($Window.Name -match 'Streamer'))
         }
         WindowPolicy = { param($Settings) @{AutoDetect=$Settings.autoDetect;TimeoutMinutes=$Settings.timeoutMinutes} }
+        StreamModes = @(720,1080,1440,2160)
+        ConfigureResolution = {
+            param([int]$Height)
+            Update-SetteeResolutionFile -Path (Join-Path $env:LOCALAPPDATA 'NVIDIA Corporation\GeForceNOW\sharedstorage.json') -Client 'geforcenow' -Height $Height -IsRunning { [bool](Get-Process -Name 'GeForceNOW' -ErrorAction SilentlyContinue) }
+        }
         StripNativeBorder = $false
     }
 }

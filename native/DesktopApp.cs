@@ -264,7 +264,8 @@ internal sealed class DesktopApp : Form {
         if(p.Dock!=null){p.Dock.Detach(true);p.Dock=null;}
         p.Label.Visible=true;
         try{
-            p.Launcher=PowerShell("Start-Settee.ps1","-DesktopClientOnly -ProfileId "+plan.profile.id+" -PaneIndex "+p.Entry.index+" -WorkspaceSession "+Quote(session));
+            Rectangle target=BoundsFor(p);
+            p.Launcher=PowerShell("Start-Settee.ps1","-DesktopClientOnly -ProfileId "+plan.profile.id+" -PaneIndex "+p.Entry.index+" -PaneWidth "+target.Width+" -PaneHeight "+target.Height+" -WorkspaceSession "+Quote(session));
         }catch(Exception ex){p.Starting=false;p.Label.Text=ex.Message;Log(ex.ToString());}
     }
     void ClosePane(Pane p,bool explicitClose) {

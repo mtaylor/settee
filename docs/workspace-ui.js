@@ -67,7 +67,14 @@ function editProfile(existing, draft){const p=draft||clone(existing||{id:uid(),n
  left.append(el('p','hint','Fill crops the centre of a 16:9 client to occupy the pane. Edges and HUD may be hidden; use Fit to restore the full view. Client menus may also be cropped.'));
  left.append(button('+ Add source',()=>editSource(null,()=>editProfile(existing,p)),'quiet'));
  const def=field(left,'Make this my default profile','checkbox',W.defaultProfileId===p.id,()=>{});const actions=el('div','actions');actions.append(button('Save profile',async()=>{const n=clone(W);if(!p.name.trim())throw Error('Enter a profile name.');const i=n.profiles.findIndex(x=>x.id===p.id);if(i<0)n.profiles.push(p);else n.profiles[i]=p;if(def.checked||!n.defaultProfileId)n.defaultProfileId=p.id;else if(n.defaultProfileId===p.id)n.defaultProfileId=n.profiles.find(x=>x.id!==p.id)?.id||'';await save(n);nav('profiles')},'primary'),button('Cancel',()=>nav('profiles')));left.append(actions);
- function refresh(){right.replaceChildren(el('h2','','Preview'),screen(p));const err=M.launchError(W,p,plugins);if(err)right.append(el('p','warning',err+' You can still save this layout.'));const dims=M.rects(3840,2160,p);right.append(el('p','subtle','4K preview · '+dims.map((r,i)=>r.width+' × '+r.height+(p.paneFit[i]==='fill'?' (Fill)':'')).join(' / ')))}
+ let baseFov=90;
+ function refresh(){right.replaceChildren(el('h2','','Preview'),screen(p));const err=M.launchError(W,p,plugins);if(err)right.append(el('p','warning',err+' You can still save this layout.'));const dims=M.rects(3840,2160,p);right.append(el('p','subtle','4K preview · '+dims.map((r,i)=>r.width+' × '+r.height+(p.paneFit[i]==='fill'?' (Fill)':'')).join(' / ')));if(p.paneFit.includes('fill')){
+ const advice=el('details','fov-advice');advice.append(el('summary','','Field of view (optional)'));
+ const input=field(advice,'Current in-game FOV (degrees)','number',baseFov,v=>{baseFov=v;updateFov()});input.min=30;input.max=150;input.step=1;
+ const results=el('div','hint');advice.append(results);
+ function updateFov(){results.replaceChildren();if(baseFov<30||baseFov>150)return;dims.forEach((r,i)=>{if(p.paneFit[i]!=='fill')return;const f=M.fillFov(r.width,r.height,baseFov);results.append(el('p','','Pane '+(i+1)+': '+Math.round(f.degrees)+'° target · '+Math.round(f.retained*100)+'% of the '+f.axis+' view retained before adjustment.'))});results.append(el('p','','Use the same FOV convention as the game slider. This is a mathematical estimate, not a setting Settee applies; games may cap FOV.'))}
+ updateFov();right.append(advice);
+ }}
  refresh()
 }
 function windowSettings(root){

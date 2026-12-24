@@ -13,5 +13,13 @@ function launchError(workspace,p,plugins){
 }
 function defaults(plugin){return Object.fromEntries(plugin.fields.map(f=>[f.key,f.default]))}
 function logoPath(plugin){return typeof plugin?.logo==='string' && /^[a-z0-9-]+\.png$/.test(plugin.logo)?'platform-logos/'+plugin.logo:null}
-return {layouts,rects,launchError,defaults,logoPath};
+// Rectangular centre crop of a 16:9 view; scale tangent of the FOV
+// (horizontal or vertical) to recover the original extent on the cropped axis.
+function fillFov(width,height,base){
+ if(!(width>0&&height>0&&base>0&&base<180))return null;
+ const aspect=width/height,source=16/9;
+ const retained=Math.min(aspect/source,source/aspect);
+ return {retained,axis:aspect>=source?'vertical':'horizontal',degrees:2*Math.atan(Math.tan(base*Math.PI/360)/retained)*180/Math.PI};
+}
+return {layouts,rects,launchError,defaults,logoPath,fillFov};
 });

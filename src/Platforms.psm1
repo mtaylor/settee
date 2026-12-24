@@ -15,6 +15,7 @@ function Get-SetteePlatform {
         if ($adapter[$field] -isnot [scriptblock]) { throw "Platform $Id lacks $field." }
     }
     if ($adapter.Role -eq 'game' -and ($adapter.TestGameWindow -isnot [scriptblock] -or $adapter.IsHomeWindow -isnot [scriptblock])) { throw "Platform $Id lacks game detection." }
+    if ($adapter.ContainsKey('ConfigureResolution') -and ($adapter.ConfigureResolution -isnot [scriptblock] -or -not $adapter.StreamModes)) { throw "Platform $Id has an invalid resolution hook." }
     $adapter
 }
 function Get-SetteePlatformCatalog {

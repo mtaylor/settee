@@ -27,3 +27,18 @@ Window records contain Handle, Title, Rect and Name. The core controls physical 
 ## Contribute
 
 Add the reviewed manifest and module, register the adapter, validate fields and test the actual client at 100% and 200% Windows scaling. Add tests for launch args, process matching and capability constraints. Do not claim unsupported multi-instance or account functionality. See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Experimental Fill resolution preflight
+
+A plugin may expose `StreamModes` (supported 16:9 heights) and
+`ConfigureResolution(height)` (a bounded, pre-launch operation). The desktop
+host supplies physical pane dimensions. Fill chooses the smallest mode covering
+the full pre-crop frame, or the highest known mode if no mode covers it. Fit
+and sign-in launches retain existing settings. Preflight failures must not stop
+play. Only edit an existing, recognised client configuration while its client
+is closed; do not log account data. A saved setting is not proof of a negotiated
+stream. Current Greenlight support requires a build exposing the existing
+`settings.stream_resolution` property (upstream PR #1752); GeForce NOW support
+requires an existing active custom profile with numeric width/height/fps.
+These are experimental client-specific integrations, not supported public APIs.
+No client is installed, replaced, or terminated to configure resolution.

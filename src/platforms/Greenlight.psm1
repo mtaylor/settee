@@ -1,4 +1,5 @@
 # Video-display platform adapter. Greenlight remains independently installed.
+Import-Module (Join-Path (Split-Path -Parent $PSScriptRoot) 'Resolution.psm1')
 function Get-PlatformAdapter {
     @{
         Id = 'greenlight'
@@ -20,6 +21,11 @@ function Get-PlatformAdapter {
         }
         MatchesProcess = { param($Name) $Name -ieq 'Greenlight' }
         WindowPolicy = { param($Settings) @{Borderless=$Settings.borderless} }
+        StreamModes = @(720,1080,1440)
+        ConfigureResolution = {
+            param([int]$Height)
+            Update-SetteeResolutionFile -Path (Join-Path $env:APPDATA 'Greenlight\config.json') -Client 'greenlight' -Height $Height -IsRunning { [bool](Get-Process -Name 'Greenlight' -ErrorAction SilentlyContinue) }
+        }
         StripNativeBorder = $true
     }
 }
