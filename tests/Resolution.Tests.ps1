@@ -19,6 +19,9 @@ try{
  Assert ([IO.File]::ReadAllText($path) -ceq $expected) 'GFN modified other values.'
  Assert ((Update-SetteeResolutionFile $path geforcenow 1440 -IsRunning {$true}) -like 'skipped*') 'Running client not protected.'
  Assert ([IO.File]::ReadAllText($path) -ceq $expected) 'Running client was modified.'
+ Assert ((Update-SetteeResolutionFile $path geforcenow 1080 -Width 3840) -like 'configured*') '32:9 native request failed.'
+ Assert ([IO.File]::ReadAllText($path) -ceq $expected.Replace('"width":3840,"height":2160','"width":3840,"height":1080')) 'Native resolution modified unrelated settings.'
+ Assert ((Update-SetteeResolutionFile $path geforcenow 1080 -Width 3000) -like 'skipped*') 'Unlisted native resolution accepted.'
  [IO.File]::WriteAllText($path,'{"settings":{"other":1}}')
  Assert ((Update-SetteeResolutionFile $path greenlight 1440) -like 'skipped*') 'Unknown Greenlight build not protected.'
  Assert ([IO.File]::ReadAllText($path) -ceq '{"settings":{"other":1}}') 'Unknown config modified.'

@@ -13,3 +13,11 @@ test('Fill FOV compensates for either cropped axis without stretching',()=>{
  assert.equal(side.axis,'horizontal');assert.equal(side.retained,.5);assert.ok(Math.abs(full.degrees-90)<1e-9);
  assert.equal(M.fillFov(0,1080,90),null);
 });
+test('shared zoom interpolates fit to fill without changing the source ratio',()=>{
+ assert.deepEqual(M.zoomBounds(3840,1080,0),{width:1920,height:1080});
+ assert.deepEqual(M.zoomBounds(3840,1080,50),{width:2880,height:1620});
+ assert.deepEqual(M.zoomBounds(3840,1080,100),{width:3840,height:2160});
+ assert.equal(M.zoomFor({paneFit:['zoom','native'],zoom:50},0),50);
+ assert.equal(M.zoomFor({paneFit:['zoom','native'],zoom:50},1),0);
+ assert.equal(M.fillFov(3840,1080,90,50).retained,2/3);
+});

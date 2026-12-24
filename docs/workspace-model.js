@@ -15,11 +15,17 @@ function defaults(plugin){return Object.fromEntries(plugin.fields.map(f=>[f.key,
 function logoPath(plugin){return typeof plugin?.logo==='string' && /^[a-z0-9-]+\.png$/.test(plugin.logo)?'platform-logos/'+plugin.logo:null}
 // Rectangular centre crop of a 16:9 view; scale tangent of the FOV
 // (horizontal or vertical) to recover the original extent on the cropped axis.
-function fillFov(width,height,base){
+function zoomFor(p,i){return p.paneFit?.[i]==='fill'?100:p.paneFit?.[i]==='zoom'?(p.zoom??0):0}
+function zoomBounds(width,height,zoom){
+ const fit=Math.min(width/16,height/9),cover=Math.max(width/16,height/9),scale=fit+(cover-fit)*zoom/100;
+ return {width:Math.max(1,Math.round(scale*16)),height:Math.max(1,Math.round(scale*9))};
+}
+function fillFov(width,height,base,zoom=100){
  if(!(width>0&&height>0&&base>0&&base<180))return null;
  const aspect=width/height,source=16/9;
- const retained=Math.min(aspect/source,source/aspect);
+ const frame=zoomBounds(width,height,zoom);
+ const retained=Math.min(1,width/frame.width,height/frame.height);
  return {retained,axis:aspect>=source?'vertical':'horizontal',degrees:2*Math.atan(Math.tan(base*Math.PI/360)/retained)*180/Math.PI};
 }
-return {layouts,rects,launchError,defaults,logoPath,fillFov};
+return {layouts,rects,launchError,defaults,logoPath,fillFov,zoomFor,zoomBounds};
 });

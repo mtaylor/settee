@@ -32,6 +32,11 @@ function Get-PlatformAdapter {
             param([int]$Height)
             Update-SetteeResolutionFile -Path (Join-Path $env:LOCALAPPDATA 'NVIDIA Corporation\GeForceNOW\sharedstorage.json') -Client 'geforcenow' -Height $Height -IsRunning { [bool](Get-Process -Name 'GeForceNOW' -ErrorAction SilentlyContinue) }
         }
+        NativeResolutions = @('1280x720','1920x1080','2560x1440','3840x2160','3840x1080','2560x1080','3440x1440','3840x1600','2560x1600','3456x2160','1680x720')
+        ConfigureNativeResolution = {
+            param([int]$Width,[int]$Height)
+            Update-SetteeResolutionFile -Path (Join-Path $env:LOCALAPPDATA 'NVIDIA Corporation\GeForceNOW\sharedstorage.json') -Client 'geforcenow' -Height $Height -Width $Width -IsRunning { [bool](Get-Process -Name 'GeForceNOW' -ErrorAction SilentlyContinue) }
+        }
         StripNativeBorder = $false
     }
 }

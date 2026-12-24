@@ -281,11 +281,20 @@ function Start-SourceClient($Source,$Adapter,[switch]$SignIn,$Entry) {
     if ($Entry) { Assert-PaneActive $Entry }
     if (-not $running) {
         if ($Entry -and $WorkspaceSession) { Set-Content -LiteralPath (Get-PaneFile $Entry 'owned') -Value 'yes' -Encoding ascii }
-        if ($Entry -and -not $SignIn -and $DesktopClientOnly -and $launchPlan.Profile.paneFit[$Entry.Index] -eq 'fill' -and $PaneWidth -gt 0 -and $PaneHeight -gt 0 -and $Adapter.ConfigureResolution) {
+        if ($Entry -and -not $SignIn -and $DesktopClientOnly -and $PaneWidth -gt 0 -and $PaneHeight -gt 0) {
             try {
-                $target=Get-SetteeStreamHeight $PaneWidth $PaneHeight $Adapter.StreamModes
-                $result=& $Adapter.ConfigureResolution $target
-                Write-LaunchLog ("Resolution preflight: {0} {1}x{2}: {3}" -f $Adapter.DisplayName,([int]($target*16/9)),$target,$result)
+                $mode=$launchPlan.Profile.paneFit[$Entry.Index]
+                if ($mode -eq 'native') {
+                    $size="{0}x{1}" -f $PaneWidth,$PaneHeight
+                    if ($Adapter.ConfigureNativeResolution -and $size -in $Adapter.NativeResolutions) {
+                        $result=& $Adapter.ConfigureNativeResolution $PaneWidth $PaneHeight
+                        Write-LaunchLog ("Native resolution preflight: {0} {1}: {2}" -f $Adapter.DisplayName,$size,$result)
+                    } else { Write-LaunchLog "Native resolution $size unavailable; using normal uncropped window." }
+                } elseif ($mode -in @('fill','zoom') -and $Adapter.ConfigureResolution) {
+                    $target=Get-SetteeStreamHeight $PaneWidth $PaneHeight $Adapter.StreamModes
+                    $result=& $Adapter.ConfigureResolution $target
+                    Write-LaunchLog ("Resolution preflight: {0} {1}x{2}: {3}" -f $Adapter.DisplayName,([int]($target*16/9)),$target,$result)
+                }
             } catch { Write-LaunchLog 'Resolution preflight unavailable; continuing with existing client settings.' }
             Assert-PaneActive $Entry
         }
@@ -322,7 +331,7 @@ try {
         } finally { Remove-Item -LiteralPath (Get-PaneFile $entry 'busy') -ErrorAction SilentlyContinue }
         exit 0
     }
-    if ($launchPlan.Profile.paneFit -contains 'fill') { throw 'Fill requires the Settee desktop application. Open Settee.exe or select Fit for the legacy launcher.' }
+    if ($launchPlan.Profile.paneFit | Where-Object {$_ -ne 'fit'}) { throw 'Zoom/Fill/native resolution requires the Settee desktop application. Open Settee.exe or select Fit for the legacy launcher.' }
     Write-LaunchLog ('Settee | '+$launchPlan.Profile.name)
     if (Get-Process -Name 'GFNWindowMover' -ErrorAction SilentlyContinue) { throw 'Exit the external GFNWindowMover before launching Settee. The bundled native mover replaces it.' }
     if (-not $WorkspaceSession) { $WorkspaceSession=Start-WorkspaceHost $launchPlan }

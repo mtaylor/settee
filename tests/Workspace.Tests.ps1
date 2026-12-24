@@ -22,6 +22,12 @@ try {
     Assert ((ConvertTo-SetteeWorkspace $w).profiles[0].paneFit[0] -eq 'fill') 'Fill mode rejected.'
     $w.profiles[0].paneFit=@('bad','fit');Reject { ConvertTo-SetteeWorkspace $w }
     $w.profiles[0].paneFit=@('fill');Reject { ConvertTo-SetteeWorkspace $w }
+    $w.profiles[0].paneFit=@('zoom','zoom');$w.profiles[0].zoom=55
+    Assert ((ConvertTo-SetteeWorkspace $w).profiles[0].zoom -eq 55) 'Shared zoom rejected.'
+    $w.profiles[0].zoom=101;Reject { ConvertTo-SetteeWorkspace $w };$w.profiles[0].zoom=55
+    $w.profiles[0].paneFit=@('native','zoom')
+    Assert ((ConvertTo-SetteeWorkspace $w).profiles[0].paneFit[0] -eq 'native') 'Native GFN rejected.'
+    $w.profiles[0].paneFit=@('zoom','native');Reject { ConvertTo-SetteeWorkspace $w }
     $w.profiles[0].paneFit=@('fill','fit')
     $w.windowMode='embedded'
     Assert ((ConvertTo-SetteeWorkspace $w).windowMode -eq 'embedded') 'Embedded mode rejected.'

@@ -42,3 +42,10 @@ stream. Current Greenlight support requires a build exposing the existing
 requires an existing active custom profile with numeric width/height/fps.
 These are experimental client-specific integrations, not supported public APIs.
 No client is installed, replaced, or terminated to configure resolution.
+
+Plugins that expose exact native streaming modes declare `nativeResolutions`
+in their manifest (strings such as `3840x1080`) and matching
+`NativeResolutions` and `ConfigureNativeResolution(width,height)` in their
+adapter. The desktop requests an exact listed physical pane size, never a
+made-up custom mode, and uses uncropped placement if unavailable. Native panes
+are excluded from the shared zoom slider.

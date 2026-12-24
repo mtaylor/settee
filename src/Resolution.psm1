@@ -43,7 +43,11 @@ function Set-JsonNumber([string]$Json,[string]$Key,[int]$Value,[int[]]$Allowed){
     Set-JsonSpan $Json $span ([string]$Value)
 }
 function Update-SetteeResolutionFile {
-    param([string]$Path,[ValidateSet('greenlight','geforcenow')][string]$Client,[ValidateSet(720,1080,1440,2160)][int]$Height,[scriptblock]$IsRunning={ $false })
+    param([string]$Path,[ValidateSet('greenlight','geforcenow')][string]$Client,[int]$Height,[scriptblock]$IsRunning={ $false },[int]$Width=0)
+    if($Height -lt 720 -or $Height -gt 2160){return 'skipped: resolution unsupported'}
+    if($Width -eq 0){$Width=[int]($Height*16/9)}
+    if($Client -eq 'greenlight' -and ($Height -notin @(720,1080,1440) -or $Width -ne [int]($Height*16/9))){return 'skipped: resolution unsupported'}
+    if($Client -eq 'geforcenow' -and ("{0}x{1}" -f $Width,$Height) -notin @('1280x720','1920x1080','2560x1440','3840x2160','3840x1080','2560x1080','3440x1440','3840x1600','2560x1600','3456x2160','1680x720')){return 'skipped: resolution unsupported'}
     # The file may contain account tokens. Never log its contents, copy it outside
     # its existing directory or leave a credential-bearing backup.
     if (& $IsRunning) { return 'skipped: client already running' }
@@ -68,9 +72,10 @@ function Update-SetteeResolutionFile {
             if(-not $mode -or $mode.Value -cne '"custom"' -or -not $profile){return 'skipped: no active custom streaming profile'}
             $fps=Get-JsonSpan $profile.Value 'fps'
             if(-not $fps -or $fps.Value -notmatch '^(30|60|120|144|165|240|360)$'){return 'skipped: unknown frame rate'}
+            if($Width -ne [int]($Height*16/9) -and [int]$fps.Value -gt 120){return 'skipped: existing frame rate exceeds verified ultrawide modes'}
             # Preserve the chosen frame rate and every other setting. Entitlement
             # and device capabilities remain enforced by the client.
-            $updated=Set-JsonNumber $profile.Value 'width' ([int]($Height*16/9)) @()
+            $updated=Set-JsonNumber $profile.Value 'width' $Width @()
             $updated=Set-JsonNumber $updated 'height' $Height @()
             $next=Set-JsonSpan $raw $block (Set-JsonSpan $block.Value $profile $updated)
         }

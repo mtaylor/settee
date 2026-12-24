@@ -124,3 +124,10 @@ documented by [gfnlauncher](https://github.com/robertotucci/gfnlauncher/blob/mai
 The optional FOV calculator in the profile editor estimates how much to
 increase an existing game FOV to compensate for central cropping. It does not
 alter game settings. Actual FOV limits and conventions vary by game.
+
+The shared zoom slider applies one crop amount to all non-native panes (0%
+Fit, 100% Fill), with black bars in partially filled panes. Native resolution
+is optional per source: GeForce NOW can request exact listed modes, e.g.
+3840x1080 for a 4K stacked pane. Unsupported sizes or unavailable client
+settings leave the client uncropped. No controller interception or new input
+hooks are used. Existing Fit/Fill profiles keep their individual modes.

@@ -64,3 +64,6 @@ header .nav:hover:not(.active){color:var(--text);background:var(--panel2)}
 .platform-choice[aria-pressed=true]{border-color:var(--text);box-shadow:inset 0 0 0 1px var(--text)}
 .platform-choice:disabled[aria-pressed=true]{opacity:1}
 .cards{grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr))}
+.zoom-labels{display:flex;justify-content:space-between;color:var(--muted);font-size:12px}
+.screen .pane-picture{position:relative;display:grid;place-items:center;container-type:size;overflow:hidden}
+.pane-picture>.platform-mark{position:absolute;bottom:5%;left:5%;width:29%;height:12%;justify-content:flex-start}
