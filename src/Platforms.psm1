@@ -15,6 +15,8 @@ function Get-SetteePlatform {
         if ($adapter[$field] -isnot [scriptblock]) { throw "Platform $Id lacks $field." }
     }
     if ($adapter.Role -eq 'game' -and ($adapter.TestGameWindow -isnot [scriptblock] -or $adapter.IsHomeWindow -isnot [scriptblock])) { throw "Platform $Id lacks game detection." }
+    if ($adapter.ContainsKey('ConfigureResolution') -and ($adapter.ConfigureResolution -isnot [scriptblock] -or -not $adapter.StreamModes)) { throw "Platform $Id has an invalid resolution hook." }
+    if ($adapter.ContainsKey('NativeResolutions') -and ($adapter.ConfigureNativeResolution -isnot [scriptblock] -or -not $adapter.NativeResolutions)) { throw "Platform $Id has an invalid native resolution hook." }
     $adapter
 }
 function Get-SetteePlatformCatalog {
@@ -23,6 +25,7 @@ function Get-SetteePlatformCatalog {
         $adapter = Get-SetteePlatform -Id $id
         if ($manifest.id -ne $adapter.Id -or $manifest.role -ne $adapter.Role) { throw "Plugin manifest mismatch: $id" }
         if ($manifest.PSObject.Properties['logo'] -and $manifest.logo -and $manifest.logo -cnotmatch '^[a-z0-9-]+\.png$') { throw "Invalid logo filename: $id" }
+        if ($manifest.PSObject.Properties['nativeResolutions'] -and (@($manifest.nativeResolutions | Sort-Object) -join ',') -ne (@($adapter.NativeResolutions | Sort-Object) -join ',')) { throw "Native resolution manifest mismatch: $id" }
         $manifest
     }
 }

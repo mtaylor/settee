@@ -4,17 +4,9 @@
 
 **One screen. Two adventures.**
 
-Settee is a free, open-source, local-first Windows gaming launcher that lets you put independent gaming sessions side by side on the same TV or monitor. Play together from your sofa, even when a game does not offer native split-screen.
+Settee is a free, local-first Windows gaming launcher that lets you put independent gaming sessions side by side on the same TV or monitor. Play together from your sofa, even when a game does not offer native split-screen.
 
-[Website](https://mtaylor.github.io/settee/) · [Download for Windows](https://github.com/mtaylor/settee/releases/latest) · [Report a problem](https://github.com/mtaylor/settee/issues) · [Contribute](CONTRIBUTING.md)
-
-Licensed under [MIT](LICENSE). Everyone is welcome to use, fork and contribute to Settee.
-
-## See Settee in action
-
-[![Actual Dune: Awakening gameplay: Xbox Remote Play and GeForce NOW side by side](docs/media/demo.gif?v=2)](https://mtaylor.github.io/settee/#demo)
-
-Two independent sessions, each with its own controller, on one TV. The introductory labels fade away to show the actual borderless gameplay layout. [Watch the full-quality video](https://mtaylor.github.io/settee/media/demo.mp4?v=2).
+[Download Windows installer](https://github.com/mtaylor/settee/releases) · [Report a problem](https://github.com/mtaylor/settee/issues)
 
 ## What you can do
 
@@ -24,22 +16,6 @@ Two independent sessions, each with its own controller, on one TV. The introduct
 - Pick one of six arcade themes, with clear device names and platform logos.
 - Launch or stop a session from Settee. In compatibility mode, use **Alt+Tab** to return to the control window.
 - Keep settings and account credentials on your own PC; sign in directly to the original gaming apps.
-
-## Settee vs Nucleus Co-op
-
-[**Nucleus Co-op**](https://www.splitscreen.me/) is a great open-source tool for adding local split-screen to supported PC games. Settee takes a complementary approach: it arranges independent gaming sessions from different sources rather than launching multiple copies of a PC game.
-
-| | Settee | Nucleus Co-op |
-| --- | --- | --- |
-| Primary use | Combine independent gaming sessions on one display | Local split-screen for supported PC games |
-| Where games run | Xbox console via Greenlight, or in the cloud via GeForce NOW | Multiple local game instances on one Windows PC |
-| Setup | Reusable platform sources and profiles | Game-specific handlers |
-| Input | Console-paired controller plus PC controller in the tested setup | Per-instance input handling for supported games |
-| Best for | Playing on a console and PC/cloud session together | Playing supported PC games together on one PC |
-
-Both are free and open source. Choose Nucleus Co-op if your game has a suitable handler and you want local instances on one PC. Choose Settee if you already have separate gaming sessions and want to share the same TV or monitor. Each session still needs any required account, subscription or game access. Settee does not currently provide general-purpose controller isolation.
-
-Learn more about Nucleus Co-op at its [official website](https://nucleus-coop.github.io/) and [FAQ](https://www.splitscreen.me/docs/faq/).
 
 ## Getting started
 
@@ -69,8 +45,6 @@ Settee never asks for your Xbox or NVIDIA password. Account sign-in and game sub
 Open **Profiles → New profile**. Choose a layout, assign a source to each pane, adjust the split ratio if desired, and give the setup a name. Save it. You can also set it as your default profile.
 
 The preview uses your chosen arcade colours, with the device name centred and its platform logo at the bottom left.
-
-Each pane also has a **display mode**: **Fit** leaves the client's normal sizing behaviour unchanged; **Fill (experimental)** uses a centered 16:9 window and clips it to the pane. Fill preserves proportions but can crop the game HUD and client menus. It does not change the game's render resolution. Use Fit if a client resists resizing or clipping. Fill requires the native desktop app; the legacy browser launcher supports Fit only.
 
 ### 4. Play together
 
@@ -103,14 +77,9 @@ Settings live at `%LOCALAPPDATA%\Settee\workspace.json`; diagnostic logs are in 
 
 ## Contribute
 
-Settee is now a public, community-driven project. You don't need to be a developer to help.
+Settee uses a lightweight Windows desktop shell, WebView2, PowerShell and native Win32 helpers. Its reviewed plugin architecture supports platform-specific launch and settings logic, including logos and source metadata. New platform support and compatibility testing are welcome.
 
-- **Test and report bugs:** try Settee with your Windows version, GPU, controllers and display setup. [Open an issue](https://github.com/mtaylor/settee/issues/new) with reproducible steps; remove personal details and credentials from logs.
-- **Suggest improvements:** share ideas for easier setup, layouts, accessibility, input handling and gaming clients in [GitHub Issues](https://github.com/mtaylor/settee/issues).
-- **Build an adapter:** help bring more remote-play, cloud-gaming and local gaming clients to Settee using the [plugin contract](PLUGINS.md).
-- **Contribute code or documentation:** [fork the repository](https://github.com/mtaylor/settee/fork), make a focused change, run the relevant tests and open a pull request.
-
-Start with the [contribution guide](CONTRIBUTING.md), browse [good first issues](https://github.com/mtaylor/settee/labels/good%20first%20issue) or [help wanted](https://github.com/mtaylor/settee/labels/help%20wanted), and see the [public roadmap](ROADMAP.md). New platform support should be tested on Windows before being advertised as supported.
+[Plugin contract](PLUGINS.md) · [Contribution guide](CONTRIBUTING.md)
 
 ## Development
 
@@ -129,11 +98,36 @@ powershell -NoProfile -File .\tests\Profile.Tests.ps1
 powershell -NoProfile -File .\tests\Workspace.Tests.ps1
 powershell -NoProfile -File .\tests\NativeMover.Tests.ps1
 node --test tests/config.test.js tests/workspace.test.js
-powershell -NoProfile -File .\scripts\Build.ps1 -Version 0.3.8
+powershell -NoProfile -File .\scripts\Build.ps1 -Version 0.3.7
 ```
 
-GitHub Actions compiles and tests PowerShell, runs JS tests and builds an Inno Setup installer, portable ZIP and SHA-256 checksums. Version tags publish preview releases automatically. An explicit `Release vX.Y.Z` commit on main also creates its tag and preview release only after the Windows build and tests pass. The public project website is hosted on [GitHub Pages](https://mtaylor.github.io/settee/) from the `docs/` directory. No third-party binaries are redistributed.
+GitHub Actions compiles and tests PowerShell, runs JS tests and builds an Inno Setup installer, portable ZIP and SHA-256 checksums. Version tags publish preview releases automatically. An explicit `Release vX.Y.Z` commit on main also creates its tag and preview release only after the Windows build and tests pass. GitHub Pages is prepared but disabled until the repository is made public. No third-party binaries are redistributed.
 
-[MIT licensed](LICENSE), independent of Microsoft, Xbox, NVIDIA and Greenlight.
+MIT licensed, independent of Microsoft, Xbox, NVIDIA and Greenlight.
 
 Platform marks identify compatible third-party services only, not endorsement. See [logo sources](docs/platform-logos/ATTRIBUTION.md).
+
+### Experimental Fill quality and FOV (development)
+
+For Fill, the desktop launcher attempts to set a suitable 16:9 stream
+resolution before launching a closed client. On a 4K stacked profile this
+targets 2560x1440 for a compatible Greenlight build and 3840x2160 for an
+existing GeForce NOW custom profile. The client may reject a mode because of
+membership, hardware or network limits. The launch log distinguishes a
+configuration write from an unavailable setting; it does not claim the actual
+decoded resolution. Existing running clients and unrecognised configurations
+are left untouched. Stock Greenlight can negotiate with the console but does
+not expose an explicit resolution setting yet; see
+[upstream PR #1752](https://github.com/unknownskl/greenlight/pull/1752).
+The GeForce NOW integration uses the locally persisted custom profile schema
+documented by [gfnlauncher](https://github.com/robertotucci/gfnlauncher/blob/main/docs/gfn-api.md).
+The optional FOV calculator in the profile editor estimates how much to
+increase an existing game FOV to compensate for central cropping. It does not
+alter game settings. Actual FOV limits and conventions vary by game.
+
+The shared zoom slider applies one crop amount to all non-native panes (0%
+Fit, 100% Fill), with black bars in partially filled panes. Native resolution
+is optional per source: GeForce NOW can request exact listed modes, e.g.
+3840x1080 for a 4K stacked pane. Unsupported sizes or unavailable client
+settings leave the client uncropped. No controller interception or new input
+hooks are used. Existing Fit/Fill profiles keep their individual modes.

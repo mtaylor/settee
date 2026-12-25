@@ -13,7 +13,7 @@ using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
 internal sealed class DesktopApp : Form {
-    public sealed class Profile {public string id,name,layout;public int ratio;public string[] panes,paneFit;}
+    public sealed class Profile {public string id,name,layout;public int ratio,zoom;public string[] panes,paneFit;}
     public sealed class Entry {public int index;public string name,process,role;public bool auto;}
     public sealed class Plan {public Profile profile;public Entry[] entries;public bool compatibility;}
     public sealed class MessageData {public string action,theme;public Plan plan;}
@@ -203,9 +203,10 @@ internal sealed class DesktopApp : Form {
         int n=p.profile.layout=="single"?1:p.profile.layout=="grid"?4:2;
         if(p.profile.panes==null||p.profile.panes.Length!=n||p.profile.ratio<25||p.profile.ratio>75||p.entries.Any(x=>x.index<0||x.index>=n||!Regex.IsMatch(x.process??"","^[A-Za-z0-9_.-]+$")))throw new Exception("Invalid pane configuration.");
         if(p.profile.paneFit==null)p.profile.paneFit=Enumerable.Repeat("fit",n).ToArray();
-        if(p.profile.paneFit.Length!=n||p.profile.paneFit.Any(x=>x!="fit"&&x!="fill"))throw new Exception("Invalid pane display mode.");
+        if(p.profile.paneFit.Length!=n||p.profile.paneFit.Any(x=>x!="fit"&&x!="fill"&&x!="zoom"&&x!="native"))throw new Exception("Invalid pane display mode.");
+        if(p.profile.zoom<0||p.profile.zoom>100)throw new Exception("Invalid shared zoom.");
         if(plan!=null){
-            if(plan.profile.id==p.profile.id&&plan.compatibility==p.compatibility&&plan.profile.layout==p.profile.layout&&plan.profile.ratio==p.profile.ratio&&plan.profile.panes.SequenceEqual(p.profile.panes)&&plan.profile.paneFit.SequenceEqual(p.profile.paneFit)){ShowGame();EnterFullscreen();return;}
+            if(plan.profile.id==p.profile.id&&plan.compatibility==p.compatibility&&plan.profile.layout==p.profile.layout&&plan.profile.ratio==p.profile.ratio&&plan.profile.zoom==p.profile.zoom&&plan.profile.panes.SequenceEqual(p.profile.panes)&&plan.profile.paneFit.SequenceEqual(p.profile.paneFit)){ShowGame();EnterFullscreen();return;}
             if(MessageBox.Show("End the current session and start "+p.profile.name+"?","Settee",MessageBoxButtons.YesNo)!=DialogResult.Yes)return;
             EndSession(false);
         }
@@ -255,6 +256,7 @@ internal sealed class DesktopApp : Form {
             default:int a=w/2,b=h/2;return new Rectangle(d.Left+(i%2==0?0:a),d.Top+(i/2==0?0:b),i%2==0?a:w-a,i/2==0?b:h-b);
         }
     }
+    int ZoomFor(Pane p){string mode=plan.profile.paneFit[p.Entry.index];return mode=="fill"?100:mode=="zoom"?plan.profile.zoom:0;}
     void StartPane(Pane p){
         if(p.Entry==null||p.Starting)return;
         p.Closed=false;p.Starting=true;p.NextScan=DateTime.MinValue;p.Stable=0;p.Candidate=IntPtr.Zero;
@@ -264,7 +266,9 @@ internal sealed class DesktopApp : Form {
         if(p.Dock!=null){p.Dock.Detach(true);p.Dock=null;}
         p.Label.Visible=true;
         try{
-            p.Launcher=PowerShell("Start-Settee.ps1","-DesktopClientOnly -ProfileId "+plan.profile.id+" -PaneIndex "+p.Entry.index+" -WorkspaceSession "+Quote(session));
+            Rectangle target=BoundsFor(p);
+            int zoom=ZoomFor(p);if(zoom>0)target=NativeDock.ZoomBounds(target,zoom);
+            p.Launcher=PowerShell("Start-Settee.ps1","-DesktopClientOnly -ProfileId "+plan.profile.id+" -PaneIndex "+p.Entry.index+" -PaneWidth "+target.Width+" -PaneHeight "+target.Height+" -WorkspaceSession "+Quote(session));
         }catch(Exception ex){p.Starting=false;p.Label.Text=ex.Message;Log(ex.ToString());}
     }
     void ClosePane(Pane p,bool explicitClose) {
@@ -295,7 +299,7 @@ internal sealed class DesktopApp : Form {
         foreach(Pane p in panes){
             if(p.Entry==null||p.Closed)continue;
             if(p.Starting&&p.Launcher!=null&&p.Launcher.HasExited){p.Starting=false;p.Launcher.Dispose();p.Launcher=null;}
-            if(p.Dock!=null&&!p.Dock.Alive){p.Dock=null;p.Label.Visible=true;p.Label.Text=p.Entry.name+"\nWaiting for client...";}
+            if(p.Dock!=null&&!p.Dock.Alive){p.Dock.Detach(false);p.Dock=null;p.Label.Visible=true;p.Label.Text=p.Entry.name+"\nWaiting for client...";}
             if(p.Dock!=null)p.Dock.Fit(BoundsFor(p),visible,Log);
             if(!visible||DateTime.UtcNow<p.NextScan)continue;
             p.NextScan=DateTime.UtcNow.AddMilliseconds(400);
@@ -310,8 +314,8 @@ internal sealed class DesktopApp : Form {
                 if(candidate.Handle==p.Candidate)p.Stable++;else{p.Candidate=candidate.Handle;p.Stable=1;}
                 if(p.Stable>=3||pickManual){
                     if(p.Dock!=null){p.Dock.Detach(true);p.Dock=null;}
-                    p.Dock=new NativeDock.Attachment(candidate,p.Panel.Handle,plan.compatibility,plan.profile.paneFit[p.Entry.index]=="fill");
-                    if(p.Dock.Attach(Log)){p.Label.Visible=false;p.Dock.Fit(BoundsFor(p),true,Log);p.Dock.Raise();}
+                    p.Dock=new NativeDock.Attachment(candidate,p.Panel.Handle,plan.compatibility,ZoomFor(p));
+                    if(p.Dock.Attach(Log)){if(ZoomFor(p)>0)p.Panel.BackColor=Color.Black;p.Label.Visible=false;p.Dock.Fit(BoundsFor(p),true,Log);p.Dock.Raise();}
                     else p.Dock=null;
                     p.Stable=0;p.Candidate=IntPtr.Zero;
                     Log("Selected "+candidate.Name+" hwnd "+candidate.Handle+" from "+candidate.Rect.Width+"x"+candidate.Rect.Height);
