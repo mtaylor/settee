@@ -26,4 +26,72 @@ Window records contain Handle, Title, Rect and Name. The core controls physical 
 
 ## Contribute
 
+### Walk through a video adapter
+
+This example uses a fictional local client, Example Viewer. It is a walkthrough of the contract and
+does not register or launch a client.
+
+A manifest named `example-viewer.json` would define the source type and its settings:
+
+```json
+{
+  "id": "example-viewer",
+  "name": "Example Viewer",
+  "client": "Example Viewer",
+  "role": "video",
+  "maxInstances": 1,
+  "fields": [
+    {"key": "borderless", "label": "Hide window borders", "type": "boolean", "default": false},
+    {"key": "executablePath", "label": "Local executable (optional)", "type": "text", "default": "", "maxLength": 1024}
+  ]
+}
+```
+
+Its companion module would return the following adapter:
+
+```powershell
+function Get-PlatformAdapter {
+    @{
+        Id = 'example-viewer'
+        DisplayName = 'Example Viewer'
+        Role = 'video'
+        ProcessName = 'ExampleViewer'
+        ExecutableName = 'ExampleViewer'
+        CandidatePaths = { param($Root) Join-Path $Root 'ExampleViewer.exe' }
+        LaunchArguments = { param($Settings) @() }
+        MatchesProcess = { param($Name) $Name -ieq 'ExampleViewer' }
+        WindowPolicy = { param($Settings) @{ Borderless = $Settings.borderless } }
+        StripNativeBorder = $true
+    }
+}
+Export-ModuleMember -Function Get-PlatformAdapter
+```
+
+1. **Validate the source.** The manifest and adapter must share an ID and role. The configurator
+   uses the manifest to show fields, and workspace validation applies defaults and rejects values of
+   the wrong type or outside the field limits. The launch plan counts panes by adapter ID and rejects
+   a plan over `maxInstances`, even if the panes use differently named sources.
+2. **Find the executable.** Return candidate paths from `CandidatePaths`. The launcher checks the
+   configured executable, looks for the installed client, or asks the user to select it. Return
+   arguments from `LaunchArguments` as separate values.
+3. **Match the client's window.** Match only the client's own process name. The adapter returns its
+   window policy, and Settee handles placement. Game adapters also provide `IsHomeWindow` and
+   `TestGameWindow` to distinguish a game from the client's home window.
+4. **Leave cleanup to the launcher.** The adapter returns paths, arguments, and policy without
+   creating temporary files or moving windows itself. Settee owns its pane and window-mover
+   state, including cleanup after a cancelled launch. Keep unrelated clients running.
+
+Run the existing checks from the repository root on Windows:
+
+```powershell
+powershell -NoProfile -File .\tests\Profile.Tests.ps1
+powershell -NoProfile -File .\tests\Workspace.Tests.ps1
+node --test tests/config.test.js tests/workspace.test.js
+```
+
+These checks cover adapter callbacks, workspace validation, and instance limits using the bundled
+clients' definitions. They require no gaming service or real client launch.
+
+### Register and test a real client
+
 Add the reviewed manifest and module, register the adapter, validate fields and test the actual client at 100% and 200% Windows scaling. Add tests for launch args, process matching and capability constraints. Do not claim unsupported multi-instance or account functionality. See [CONTRIBUTING.md](CONTRIBUTING.md).
