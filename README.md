@@ -89,6 +89,23 @@ For experimental embedded mode, change **Settings → Window management** and re
 
 The four-pane layout is available, but only one instance of each currently supported adapter can be launched concurrently. Additional platforms and multi-monitor support are future work. Settee does not route local controller inputs to separate apps, modify subscriptions, bypass service rules, capture HDMI, or add multiplayer to a game.
 
+### Compatibility reports
+
+The project demo shows both clients side by side. The exact Windows, display, and client versions
+for the demo have not been recorded here. The other rows are examples of setups to try and report.
+
+| Windows version | Display | DPI scaling | Layout | Client versions | Result |
+| --- | --- | --- | --- | --- | --- |
+| Not recorded | One TV, resolution not recorded | Not recorded | Side-by-side, separate controllers | Greenlight and GeForce NOW, versions not recorded | [Project demo](#see-settee-in-action) shows both sessions running. Exact configuration is unverified. |
+| Windows 10 x64 | One 1080p display | 100% | Side-by-side, equal panes, Fit | Record both versions when testing | No compatibility report yet. |
+| Windows 11 x64 | One 4K display | 200% | Side-by-side, unequal panes, Fit | Record both versions when testing | No compatibility report yet. |
+
+To share a result, [open an issue](https://github.com/mtaylor/settee/issues/new) with your Settee
+version, the table details, your GPU, and reproducible steps. Say whether automatic placement
+worked and whether Ctrl+Alt+F10 helped. Include only relevant log excerpts after removing console
+IDs, credentials, account identifiers, and personal paths. Crop or redact screenshots to remove
+personal information.
+
 ## Troubleshooting
 
 | Problem | Try this |
