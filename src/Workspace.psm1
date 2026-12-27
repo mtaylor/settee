@@ -49,8 +49,18 @@ function ConvertTo-SetteeWorkspace($InputObject) {
         foreach ($ref in $panes) { if ($ref -isnot [string] -or ($ref -ne '' -and -not $sourceIds.ContainsKey($ref))) { throw 'Pane refers to a missing source.' } }
         $paneFit=Get-Value $p 'paneFit' (@('fit') * $panes.Count)
         if ($paneFit -isnot [array] -or $paneFit.Count -ne $panes.Count) { throw 'Incorrect number of pane display modes.' }
-        foreach ($mode in $paneFit) { if ($mode -isnot [string] -or $mode -cnotin @('fit','fill')) { throw 'Invalid pane display mode.' } }
-        $profiles += [pscustomobject]@{id=$id;name=$name.Trim();layout=$type;ratio=$ratio;panes=@($panes);paneFit=@($paneFit)}
+        foreach ($mode in $paneFit) { if ($mode -isnot [string] -or $mode -cnotin @('fit','fill','zoom','native')) { throw 'Invalid pane display mode.' } }
+        $zoom=Get-Value $p 'zoom' $(if($paneFit -contains 'fill'){100}else{0})
+        if (($zoom -isnot [int] -and $zoom -isnot [long]) -or $zoom -lt 0 -or $zoom -gt 100) { throw 'Shared zoom must be 0-100.' }
+        for($i=0;$i -lt $panes.Count;$i++){
+            if($paneFit[$i] -eq 'native'){
+                $ref=$panes[$i]
+                if(-not $ref){throw 'Native resolution requires a source.'}
+                $m=$catalog | Where-Object id -CEQ $sourceIds[$ref].adapter | Select-Object -First 1
+                if(-not $m.PSObject.Properties['nativeResolutions'] -or -not $m.nativeResolutions.Count){throw 'Source does not support native resolution.'}
+            }
+        }
+        $profiles += [pscustomobject]@{id=$id;name=$name.Trim();layout=$type;ratio=$ratio;panes=@($panes);paneFit=@($paneFit);zoom=[int]$zoom}
         $profileIds[$id]=$true
     }
     $default=Get-Value $InputObject 'defaultProfileId' ''

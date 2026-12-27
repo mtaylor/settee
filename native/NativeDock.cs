@@ -39,6 +39,21 @@ internal static class NativeDock {
         else w=(int)Math.Ceiling(h*16.0/9);
         return new Rectangle(pane.X-(w-pane.Width)/2,pane.Y-(h-pane.Height)/2,w,h);
     }
+    // Linear interpolation between the largest inscribed and smallest covering 16:9 frame.
+    internal static Rectangle ZoomBounds(Rectangle pane,int percent) {
+        if(percent>=100)return FillBounds(pane);
+        double fit=Math.Min(pane.Width/16.0,pane.Height/9.0),cover=Math.Max(pane.Width/16.0,pane.Height/9.0);
+        double scale=fit+(cover-fit)*Math.Max(0,percent)/100.0;
+        int w=Math.Max(1,(int)Math.Round(16*scale,MidpointRounding.AwayFromZero));
+        int h=Math.Max(1,(int)Math.Round(9*scale,MidpointRounding.AwayFromZero));
+        return new Rectangle(pane.X+(pane.Width-w)/2,pane.Y+(pane.Height-h)/2,w,h);
+    }
+    // Non-activating black mat behind a partially zoomed independent client.
+    sealed class ZoomMat : Form {
+        public ZoomMat(){FormBorderStyle=FormBorderStyle.None;ShowInTaskbar=false;BackColor=Color.Black;StartPosition=FormStartPosition.Manual;AutoScaleMode=AutoScaleMode.None;}
+        protected override bool ShowWithoutActivation {get{return true;}}
+        protected override CreateParams CreateParams {get{var p=base.CreateParams;p.ExStyle|=0x08000080;return p;}}
+    }
     [DllImport("user32.dll")] internal static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] internal static extern bool SetForegroundWindow(IntPtr h);
     [DllImport("user32.dll")] internal static extern short GetAsyncKeyState(int vk);
@@ -78,10 +93,11 @@ internal static class NativeDock {
     internal sealed class Attachment {
         public readonly Candidate Target;public readonly IntPtr Pane;public bool Embedded,FallbackHidden;
         readonly int style,exStyle;readonly RECT bounds;
-        readonly bool compatibility,fill;bool framePending;Rectangle lastRequested;DateTime nextRetry;
+        readonly bool compatibility;readonly int zoom;ZoomMat mat;Rectangle matBounds;bool framePending;Rectangle lastRequested;DateTime nextRetry;
         bool regionChecked,regionApplied,fillBlocked;Rectangle lastCrop;int fillRetries;
         // Only clip top-level windows in opt-in Fill mode; never replace a client-owned region.
-        public Attachment(Candidate c,IntPtr pane,bool compatibilityMode=false,bool fillMode=false){Target=c;Pane=pane;compatibility=compatibilityMode;fill=fillMode;style=GetWindowLong(c.Handle,GWL_STYLE);exStyle=GetWindowLong(c.Handle,GWL_EXSTYLE);GetWindowRect(c.Handle,out bounds);}
+        public Attachment(Candidate c,IntPtr pane,bool compatibilityMode=false,bool fillMode=false):this(c,pane,compatibilityMode,fillMode?100:0){}
+        public Attachment(Candidate c,IntPtr pane,bool compatibilityMode,int zoomPercent){Target=c;Pane=pane;compatibility=compatibilityMode;zoom=Math.Max(0,Math.Min(100,zoomPercent));style=GetWindowLong(c.Handle,GWL_STYLE);exStyle=GetWindowLong(c.Handle,GWL_EXSTYLE);GetWindowRect(c.Handle,out bounds);}
         public bool Alive {get{return MatchesProcess(Target.Handle,Target.Name,Target.Pid);}}
         public bool Attach(Action<string> log) {
             if(!Alive||!IsWindow(Pane))return false;
@@ -130,6 +146,16 @@ internal static class NativeDock {
             if(Alive&&SetWindowRgn(Target.Handle,IntPtr.Zero,true)==0){log("Could not remove Fill clipping; retrying on detach.");return;}
             regionApplied=false;lastCrop=Rectangle.Empty;
         }
+        void HideMat(){if(mat!=null&&IsWindowVisible(mat.Handle))ShowWindowAsync(mat.Handle,0);}
+        void PlaceMat(Rectangle pane,Rectangle frame,bool force=false){
+            if(zoom<=0||frame.Width>=pane.Width&&frame.Height>=pane.Height){HideMat();return;}
+            if(mat==null)mat=new ZoomMat();
+            if(force||matBounds!=pane||!IsWindowVisible(mat.Handle)){
+                matBounds=pane;
+                SetWindowPos(mat.Handle,Target.Handle,pane.X,pane.Y,pane.Width,pane.Height,0x0050);
+            }
+        }
+        internal bool HasVisibleMat {get{return mat!=null&&IsWindowVisible(mat.Handle);}}
         public void Fit(Rectangle screenBounds,bool visible,Action<string> log) {
             if(!Alive||screenBounds.Width<1||screenBounds.Height<1)return;
             IntPtr h=Target.Handle;
@@ -137,7 +163,7 @@ internal static class NativeDock {
             if(Embedded) {
                 RECT r;if(!GetClientRect(Pane,out r)||r.Width<1||r.Height<1)return;
                 Rectangle pane=new Rectangle(screenBounds.X,screenBounds.Y,r.Width,r.Height);
-                Rectangle desired=fill?FillBounds(pane):pane;
+                Rectangle desired=zoom>0?ZoomBounds(pane,zoom):pane;
                 RECT actual;GetWindowRect(h,out actual);
                 if(framePending||actual.Width!=desired.Width||actual.Height!=desired.Height||actual.Left!=desired.Left||actual.Top!=desired.Top){
                     if(!ShouldFit(desired))return;
@@ -147,10 +173,10 @@ internal static class NativeDock {
                 }
                 return;
             }
-            if(!visible){if(!FallbackHidden){ShowWindowAsync(h,0);FallbackHidden=true;}return;}
+            if(!visible){HideMat();if(!FallbackHidden){ShowWindowAsync(h,0);FallbackHidden=true;}return;}
             if(FallbackHidden){ShowWindowAsync(h,4);FallbackHidden=false;framePending=true;}
             Rectangle requested=screenBounds;
-            if(fill&&!fillBlocked&&CanClip(log))requested=FillBounds(screenBounds);
+            if(zoom>0&&!fillBlocked&&CanClip(log))requested=ZoomBounds(screenBounds,zoom);
             RECT curr;GetWindowRect(h,out curr);
             bool matches=curr.Left==requested.Left&&curr.Top==requested.Top&&curr.Width==requested.Width&&curr.Height==requested.Height;
             if(matches)fillRetries=0;
@@ -159,7 +185,8 @@ internal static class NativeDock {
                 if(requested!=screenBounds){
                     // Crop in window coordinates, not screen coordinates. The top-level
                     // client keeps its own input queue and does not overlap adjacent panes.
-                    Rectangle crop=new Rectangle(screenBounds.Left-requested.Left,screenBounds.Top-requested.Top,screenBounds.Width,screenBounds.Height);
+                    Rectangle intersection=Rectangle.Intersect(screenBounds,requested);
+                    Rectangle crop=new Rectangle(intersection.Left-requested.Left,intersection.Top-requested.Top,intersection.Width,intersection.Height);
                     if(!SetCrop(crop,log)||++fillRetries>4){
                         fillBlocked=true;requested=screenBounds;ClearCrop(log);
                         log("Fill unavailable: client rejected the crop or bounds. Using Fit.");
@@ -167,7 +194,9 @@ internal static class NativeDock {
                 }else ClearCrop(log);
                 bool ok=SetWindowPos(h,IntPtr.Zero,requested.X,requested.Y,requested.Width,requested.Height,0x4214u|(framePending?0x20u:0u));
                 framePending=false;
+                if(ok)PlaceMat(screenBounds,requested);
                 if(!ok){
+                    HideMat();
                     log("Compatibility placement failed: "+Marshal.GetLastWin32Error());
                     if(requested!=screenBounds){fillBlocked=true;ClearCrop(log);framePending=true;}
                 }
@@ -179,9 +208,10 @@ internal static class NativeDock {
         }
         public void Raise(){
             // Raise only on a group foreground transition, never continuously or topmost.
-            if(!Embedded&&!FallbackHidden&&Alive)SetWindowPos(Target.Handle,IntPtr.Zero,0,0,0,0,0x4213);
+            if(!Embedded&&!FallbackHidden&&Alive){SetWindowPos(Target.Handle,IntPtr.Zero,0,0,0,0,0x4213);if(HasVisibleMat)SetWindowPos(mat.Handle,Target.Handle,0,0,0,0,0x0013);}
         }
         public void Detach(bool restoreBounds) {
+            if(mat!=null){mat.Dispose();mat=null;}
             if(!Alive)return;
             IntPtr h=Target.Handle;
             if(GetParent(h)==Pane)SetParent(h,IntPtr.Zero);
@@ -192,6 +222,6 @@ internal static class NativeDock {
             else SetWindowPos(h,IntPtr.Zero,0,0,0,0,compatibility?0x4237u:0x37u);
             Embedded=false;
         }
-        public void Close(){if(Alive){Detach(false);PostMessage(Target.Handle,0x10,IntPtr.Zero,IntPtr.Zero);}}
+        public void Close(){bool alive=Alive;Detach(false);if(alive)PostMessage(Target.Handle,0x10,IntPtr.Zero,IntPtr.Zero);}
     }
 }

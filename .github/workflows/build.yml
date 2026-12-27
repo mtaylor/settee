@@ -20,6 +20,7 @@ jobs:
           .\tests\Profile.Tests.ps1
           .\tests\Workspace.Tests.ps1
           .\tests\Launch.Tests.ps1
+          .\tests\Resolution.Tests.ps1
           .\tests\NativeMover.Tests.ps1
           .\tests\WorkspaceHost.Tests.ps1
           .\tests\Desktop.Tests.ps1

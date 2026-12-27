@@ -105,7 +105,7 @@ try {
                             Json-Response $stream @{ok=$true;plan=@{profile=$plan.Profile;entries=$panes;compatibility=($workspace.windowMode -eq 'compatibility')}}
                             continue
                         }
-                        if ($plan.Profile.paneFit -contains 'fill') { throw 'Fill requires Settee.exe. Use the desktop application or select Fit.' }
+                        if ($plan.Profile.paneFit | Where-Object {$_ -ne 'fit'}) { throw 'Zoom/Fill/native resolution requires Settee.exe. Use the desktop application or select Fit.' }
                         $script=Join-Path $PSScriptRoot 'Start-Settee.ps1'
                         Start-Process powershell.exe -WindowStyle Hidden -ArgumentList '-NoLogo','-NoProfile','-STA','-ExecutionPolicy','RemoteSigned','-File',('"' + $script + '"'),'-ProfileId',$id
                         Json-Response $stream @{ok=$true};Write-ConfigLog 'Profile launched; configuration remains open.'

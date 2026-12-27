@@ -21,6 +21,8 @@ internal static class DockTest {
             Assert(NativeDock.FillBounds(new Rectangle(0,0,1920,2160))==new Rectangle(-960,0,3840,2160),"Side-by-side Fill geometry incorrect.");
             Assert(NativeDock.FillBounds(new Rectangle(0,0,3840,1080))==new Rectangle(0,-540,3840,2160),"Stacked Fill geometry incorrect.");
             Assert(NativeDock.FillBounds(new Rectangle(20,30,1920,1080))==new Rectangle(20,30,1920,1080),"16:9 pane should not be cropped.");
+            Assert(NativeDock.ZoomBounds(new Rectangle(0,0,3840,1080),50)==new Rectangle(480,-270,2880,1620),"Stacked partial zoom incorrect.");
+            Assert(NativeDock.ZoomBounds(new Rectangle(0,0,1920,2160),50)==new Rectangle(-480,270,2880,1620),"Side partial zoom incorrect.");
             using(var f=new Form{Width=900,Height=700,StartPosition=FormStartPosition.Manual,Left=20,Top=20}){
                 var panel=new Panel{Dock=DockStyle.Fill};f.Controls.Add(panel);f.Show();
                 child=Process.Start(args[0],"\""+file+"\"");
@@ -60,6 +62,19 @@ internal static class DockTest {
                 IntPtr restored=NativeDock.CreateRectRgn(0,0,0,0);
                 try{Assert(NativeDock.GetWindowRgn(hwnd,restored)==0,"Fill region remained after detach.");}
                 finally{NativeDock.DeleteObject(restored);}
+                dock=new NativeDock.Attachment(candidate,panel.Handle,true,50);
+                Assert(dock.Attach(Console.WriteLine),"Partial zoom attach failed.");
+                var partial=new Rectangle(100,100,640,180);
+                var zoomed=NativeDock.ZoomBounds(partial,50);
+                Wait(()=>{
+                    dock.Fit(partial,true,Console.WriteLine);
+                    NativeDock.RECT r;NativeDock.GetWindowRect(hwnd,out r);
+                    return r.Left==zoomed.Left&&r.Top==zoomed.Top&&r.Width==zoomed.Width&&r.Height==zoomed.Height&&dock.HasVisibleMat;
+                },"Partial zoom did not position its client and black mat.");
+                Assert(NativeDock.GetParent(hwnd)!=panel.Handle,"Partial zoom reparented the independent client.");
+                dock.Fit(partial,false,Console.WriteLine);
+                Wait(()=>!dock.HasVisibleMat,"Partial zoom mat was not hidden.");
+                dock.Detach(true);dock=null;
                 NativeDock.PostMessage(hwnd,0x10,IntPtr.Zero,IntPtr.Zero);
                 Assert(child.WaitForExit(5000),"Child did not close gracefully.");
             }
